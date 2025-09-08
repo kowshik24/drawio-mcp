@@ -1,0 +1,40 @@
+{
+  "name": "drawio-mcp",
+  "version": "1.0.0",
+  "description": "This MCP server integrates with Draw.io diagrams, allowing you to search, view, and interact with your diagrams directly from Cursor and VS Code.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js serve",
+    "serve": "node index.js serve",
+    "debug": "node debug-server.js",
+    "scan": "node cli.js scan",
+    "scan:recursive": "node cli.js scan --recursive",
+    "install-links": "node cli.js install",
+    "links": "node link-generator.js",
+    "links:public": "node link-generator.js --url https://your-public-url.com/mcp",
+    "test": "node test-api.js",
+    "test:list": "node test-api.js list",
+    "test:search": "node test-api.js search '{\"query\": \"\"}'",
+    "test:retrieve": "node test-api.js retrieve '{\"id\": \"test-diagram.drawio#1\"}'",
+    "test:debug": "node test-api.js list && node test-api.js search && node test-api.js retrieve '{\"id\": \"test-diagram.drawio#1\"}'"
+  },
+  "keywords": ["mcp", "draw.io", "diagrams", "cursor", "vscode", "drawio", "model-context-protocol"],
+  "author": "kowshik24",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kowshik24/drawio-mcp"
+  },
+  "homepage": "https://github.com/kowshik24/drawio-mcp#readme",
+  "license": "ISC",
+  "devDependencies": {
+    "nodemon": "^3.1.10"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "node-fetch": "^2.6.12",
+    "open": "^10.2.0",
+    "xml2js": "^0.6.2"
+  }
+}

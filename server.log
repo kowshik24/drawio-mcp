@@ -1,0 +1,32 @@
+
+> drawio-mcp@1.0.0 serve
+> node index.js serve
+
+Scanning current directory for diagrams...
+Found 6 potential diagram files in /home/kowshik/personal_work/drawio-mcp (including subdirectories)
+Draw.io MCP server running at http://localhost:3000/mcp
+
+Installation links:
+Cursor: cursor://anysphere.cursor-deeplink/mcp/install?name=Draw.io%20Diagrams&config=eyJodHRwIjp7InVybCI6Imh0dHA6Ly9sb2NhbGhvc3Q6MzAwMC9tY3AifX0=
+VS Code: vscode://anysphere.vscode-mcp/install?name=Draw.io%20Diagrams&config=eyJodHRwIjp7InVybCI6Imh0dHA6Ly9sb2NhbGhvc3Q6MzAwMC9tY3AifX0=
+
+Or use this configuration in Cursor's MCP settings:
+{
+  "drawio-diagrams": {
+    "command": "/home/kowshik/.nvm/versions/node/v22.12.0/bin/node",
+    "args": [
+      "/home/kowshik/personal_work/drawio-mcp/index.js",
+      "serve"
+    ]
+  }
+}
+Loaded 1 diagram(s) from /home/kowshik/personal_work/drawio-mcp/node_modules/iconv-lite/.idea/codeStyles/Project.xml
+Loaded 1 diagram(s) from /home/kowshik/personal_work/drawio-mcp/node_modules/iconv-lite/.idea/codeStyles/codeStyleConfig.xml
+Loaded 1 diagram(s) from /home/kowshik/personal_work/drawio-mcp/node_modules/iconv-lite/.idea/inspectionProfiles/Project_Default.xml
+Loaded 1 diagram(s) from /home/kowshik/personal_work/drawio-mcp/node_modules/iconv-lite/.idea/modules.xml
+Loaded 1 diagram(s) from /home/kowshik/personal_work/drawio-mcp/node_modules/iconv-lite/.idea/vcs.xml
+Loaded 1 diagram(s) from /home/kowshik/personal_work/drawio-mcp/test-diagram.drawio
+Initial scan complete. Found 6 diagrams.
+GET /mcp 200 - 10ms
+Shutting down server...
+Server stopped
