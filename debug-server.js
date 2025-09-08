@@ -104,8 +104,8 @@ const mcpMethods = {
     
     // Return mock result for testing
     return [
-      { id: 'test1', name: 'Test Diagram 1', description: 'Test diagram', uri: 'drawio:///test1' },
-      { id: 'test2', name: 'Test Diagram 2', description: 'Another test diagram', uri: 'drawio:///test2' }
+      { id: 'test1', name: 'Test Diagram 1', description: 'Test diagram', uri: 'drawio:test1' },
+      { id: 'test2', name: 'Test Diagram 2', description: 'Another test diagram', uri: 'drawio:test2' }
     ];
   },
   

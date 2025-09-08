@@ -75,12 +75,16 @@ const scanDirectory = async (directory, options = { recursive: false }) => {
 
 // Create a simple MCP server handler function with improved logging and error handling
 const createMCPHandler = (handlers) => {
+  // Log the available methods on startup
+  console.log(`MCP server initialized with methods: ${Object.keys(handlers).join(', ')}`);
+  
   return async (req, res) => {
     const startTime = Date.now();
     
     try {
       // Validate request
       if (!req.body) {
+        console.error("MCP Error: Request body is missing");
         return res.status(400).json({
           error: "Request body is missing"
         });
@@ -92,19 +96,24 @@ const createMCPHandler = (handlers) => {
       console.log(`MCP Request: ${method || 'unknown'} with params:`, params);
       
       if (!method) {
+        console.error("MCP Error: Method parameter is missing");
         return res.status(400).json({
           error: "Method parameter is required"
         });
       }
       
       if (!handlers[method]) {
+        console.error(`MCP Error: Unknown method requested: ${method}`);
+        console.error(`Available methods are: ${Object.keys(handlers).join(', ')}`);
         return res.status(400).json({
           error: `Unknown method: ${method}`,
-          availableMethods: Object.keys(handlers)
+          availableMethods: Object.keys(handlers),
+          code: "UNKNOWN_METHOD"
         });
       }
       
       // Execute the handler
+      console.log(`Executing MCP method: ${method}`);
       const result = await handlers[method](params);
       
       // Log execution time for performance monitoring
@@ -189,6 +198,26 @@ async function parseDiagram(filePath) {
 
 // Define all MCP methods in one object for clarity
 const mcpMethods = {
+  // Initialize method - required for Cursor compatibility
+  async initialize(params) {
+    console.log('MCP initialize called with protocol version:', params.protocolVersion);
+    
+    // Return supported capabilities
+    return {
+      protocolVersion: params.protocolVersion || '2025-06-18',
+      capabilities: {
+        tools: true,
+        prompts: false,
+        resources: false,
+        logging: false
+      },
+      serverInfo: {
+        name: 'Draw.io Diagrams MCP',
+        version: '1.0.0'
+      }
+    };
+  },
+  
   // Search method - enhanced with better search capabilities
   async search(params) {
     const { query = '', limit = 50, sort = 'relevance' } = params || {};
@@ -222,7 +251,7 @@ const mcpMethods = {
             id: `${filePath}#${diagram.id}`,
             name: diagram.name,
             description: `Diagram from ${path.basename(filePath)}`,
-            uri: `drawio:///${filePath}#${diagram.id}`,
+            uri: `drawio:${filePath}#${diagram.id}`,
             filePath: filePath,
             lastModified: diagram.lastModified || new Date(),
             score
@@ -246,9 +275,13 @@ const mcpMethods = {
     console.log(`Found ${results.length} matching diagrams out of ${matches.length} total matches`);
     
     // Clean up results to remove internal fields before returning
-    return results.map(({ id, name, description, uri }) => ({
-      id, name, description, uri
-    }));
+    return results.map(({ id, name, description, uri }) => {
+      // Ensure URI format is drawio: not drawio://
+      const fixedUri = uri.startsWith('drawio://') ? uri.replace('drawio://', 'drawio:') : uri;
+      return {
+        id, name, description, uri: fixedUri
+      };
+    });
   },
   
   // Retrieve method - enhanced with better error handling and auto-reload
@@ -400,7 +433,7 @@ const mcpMethods = {
           id: `${filePath}#${diagram.id}`,
           name: diagram.name,
           description: `Diagram from ${path.basename(filePath)}`,
-          uri: `drawio:///${filePath}#${diagram.id}`,
+          uri: `drawio:${filePath}#${diagram.id}`,
         });
       }
     }
@@ -414,6 +447,137 @@ const mcpMethods = {
       total: allDiagrams.length,
       hasMore: offset + limit < allDiagrams.length
     };
+  },
+
+  // Get tools method - required for newer MCP protocol
+  async getTools() {
+    console.log("Getting tools for Cursor...");
+    
+    // Count available diagrams for the tool description
+    let diagramCount = 0;
+    for (const [filePath, diagrams] of diagramCache.entries()) {
+      diagramCount += diagrams.length;
+    }
+    
+    return [
+      {
+        id: "search-diagrams",
+        name: "Search Diagrams",
+        description: `Search across ${diagramCount} available diagrams by name or content`,
+        schema: {
+          type: "object",
+          properties: {
+            query: {
+              type: "string",
+              description: "Search query for diagram names or content"
+            }
+          },
+          required: ["query"]
+        }
+      },
+      {
+        id: "list-diagrams",
+        name: "List All Diagrams",
+        description: `List all ${diagramCount} available diagrams in the workspace`,
+        schema: {
+          type: "object",
+          properties: {
+            limit: {
+              type: "number",
+              description: "Maximum number of diagrams to return (default: 50)"
+            }
+          }
+        }
+      },
+      {
+        id: "view-diagram",
+        name: "View Diagram",
+        description: "View a specific diagram by ID",
+        schema: {
+          type: "object",
+          properties: {
+            id: {
+              type: "string",
+              description: "Diagram ID (format: path/to/file.drawio#diagramId)"
+            }
+          },
+          required: ["id"]
+        }
+      }
+    ];
+  },
+
+  // Execute tool method - required for newer MCP protocol
+  async executeTool(params) {
+    const { toolId, arguments: args } = params || {};
+    console.log(`Executing tool: ${toolId} with arguments:`, args);
+    
+    try {
+      if (toolId === "search-diagrams") {
+        if (!args?.query) {
+          throw new Error("Search query is required");
+        }
+        
+        // Use our search method with enhanced result formatting for tools
+        const searchResults = await this.search({ query: args.query });
+        
+        // Format results for tool output
+        return {
+          diagrams: searchResults.map(result => ({
+            id: result.id,
+            name: result.name,
+            description: result.description,
+            url: result.uri
+          })),
+          count: searchResults.length,
+          message: searchResults.length > 0 
+            ? `Found ${searchResults.length} diagrams matching "${args.query}"` 
+            : `No diagrams found matching "${args.query}"`
+        };
+      } 
+      else if (toolId === "list-diagrams") {
+        // Use our list method with limit
+        const limit = args?.limit || 50;
+        const listResults = await this.list({ limit });
+        
+        // Format results for tool output
+        return {
+          diagrams: listResults.diagrams.map(diagram => ({
+            id: diagram.id,
+            name: diagram.name,
+            description: diagram.description,
+            url: diagram.uri
+          })),
+          count: listResults.diagrams.length,
+          total: listResults.total,
+          hasMore: listResults.hasMore,
+          message: `Showing ${listResults.diagrams.length} of ${listResults.total} diagrams`
+        };
+      }
+      else if (toolId === "view-diagram") {
+        if (!args?.id) {
+          throw new Error("Diagram ID is required");
+        }
+        
+        console.log(`Opening diagram with ID: ${args.id}`);
+        
+        // For viewing, we want to return a URI that will be opened
+        return {
+          url: `drawio:${args.id}`,
+          message: `Opening diagram ${args.id}`
+        };
+      }
+      else {
+        console.log(`Error: Unknown tool ID: ${toolId}`);
+        throw new Error(`Unknown tool: ${toolId}`);
+      }
+    } catch (error) {
+      console.error(`Error executing tool ${toolId}:`, error);
+      return { 
+        error: error.message, 
+        message: `Failed to execute tool: ${error.message}`
+      };
+    }
   }
 };
 
@@ -438,6 +602,28 @@ app.use((req, res, next) => {
 
 // Add MCP endpoints
 app.post('/mcp', mcpHandler);
+
+// Support for SSE (Server-Sent Events) for Cursor MCP integration
+app.get('/mcp/events', (req, res) => {
+  // Set headers for SSE
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  
+  // Send a keep-alive ping every 30 seconds
+  const keepAliveInterval = setInterval(() => {
+    res.write('event: ping\ndata: {}\n\n');
+  }, 30000);
+  
+  // Handle client disconnect
+  req.on('close', () => {
+    clearInterval(keepAliveInterval);
+  });
+  
+  // Send initial ready event
+  res.write('event: ready\ndata: {}\n\n');
+});
 
 // Add GET handler for /mcp endpoint for browser exploration
 app.get('/mcp', (req, res) => {
